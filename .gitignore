@@ -1,0 +1,15 @@
+# Личные данные и ключи
+settings.json
+projects/
+
+# Мусор и бэкапы
+_update_backup/
+__pycache__/
+*.py[cod]
+
+# Скомпилированные файлы
+*.exe
+*.dll
+*.so
+build/
+dist/

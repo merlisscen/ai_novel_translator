@@ -1,0 +1,8 @@
+{
+  "version": "15.2",
+  "release_date": "2026-11-23",
+  "changelog": [
+    "Исправлена загрузка glossary_filter.dll на Windows Python 3.8+ (добавлены winmode=0 и os.add_dll_directory для поиска MinGW/WinLibs runtime DLL)",
+    "В статусной строке теперь показывается точная причина, если C++ DLL не загрузилась (не найдена рядом с EXE или ошибка загрузки)"
+  ]
+}
