@@ -7,9 +7,26 @@ _update_backup/
 __pycache__/
 *.py[cod]
 
-# Скомпилированные файлы
+# Локальные настройки IDE и виртуальные окружения
+.vscode/
+.venv/
+venv/
+
+# Скомпилированные файлы и артефакты сборки
 *.exe
 *.dll
 *.so
+*.dylib
+*.spec
+*.exp
+*.lib
+*.obj
+*.pdb
+*.ilk
 build/
 dist/
+
+# Служебные файлы ОС
+.DS_Store
+Thumbs.db
+desktop.ini
