@@ -175,13 +175,18 @@ class ProjectEditorDialog(tk.Toplevel):
         for g in self.selected_genres:
             btn = tk.Button(
                 self.f_tags,
-                text=f"{g} ✖",
-                font=("Segoe UI", 8),
+                text=f"{g}  ×",
+                font=("Segoe UI", 9),
                 bg=self.colors["tag_bg"],
                 fg=self.colors["tag_fg"],
+                activebackground=self.colors["btn_hover"],
+                activeforeground=self.colors["fg"],
                 relief="flat",
-                padx=8,
-                pady=2,
+                bd=0,
+                highlightthickness=0,
+                cursor="hand2",
+                padx=10,
+                pady=3,
                 command=lambda x=g: self.remove_genre(x),
             )
             btn.grid(row=r, column=c, padx=3, pady=3, sticky="w")

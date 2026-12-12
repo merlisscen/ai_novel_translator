@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import os
+import shutil
 import threading
 import tkinter as tk
 from tkinter import messagebox, scrolledtext, ttk
@@ -72,6 +73,7 @@ from .glossary_editor import GlossaryEditor
 from .text_editor import TextFileEditor
 from .utils import (
     apply_ttk_theme,
+    attach_tooltip,
     center_toplevel,
     current_colors,
     current_theme_name,
@@ -274,7 +276,22 @@ class TranslatorApp:
         self.combo_projects.pack(side="left", padx=(0, 4))
         self.combo_projects.bind("<<ComboboxSelected>>", self.on_project_change)
 
-        ttk.Button(frame_top, text="⚙", width=3, command=self.edit_current_project).pack(side="left", padx=2)
+        btn_edit_proj = ttk.Button(frame_top, text="⚙", width=3, command=self.edit_current_project)
+        btn_edit_proj.pack(side="left", padx=2)
+        attach_tooltip(
+            btn_edit_proj,
+            "Настройки проекта\nИзменить название, язык оригинала, жанры, локальный промпт или память сюжета.",
+        )
+
+        btn_del_proj = ttk.Button(
+            frame_top, text="🗑", width=3, command=self.delete_current_project, style="Danger.TButton"
+        )
+        btn_del_proj.pack(side="left", padx=2)
+        attach_tooltip(
+            btn_del_proj,
+            "Удалить проект\nПолностью удалить текущий проект, его главы и глоссарий с диска (с подтверждением).",
+        )
+
         ttk.Button(frame_top, text="✚ Новый", command=self.create_new_project).pack(side="left", padx=(3, 8))
 
         self.lbl_project_badge = ttk.Label(frame_top, text="", style="Muted.TLabel", font=("Segoe UI", 9))
@@ -333,16 +350,29 @@ class TranslatorApp:
         f_opts = ttk.Frame(frame_step1)
         f_opts.pack(fill="x")
 
-        ttk.Checkbutton(
+        self.chk_smart_filter = ttk.Checkbutton(
             f_opts,
             text="✨ Умный фильтр",
             variable=self.var_smart_filter,
             command=self._sync_filter_checkboxes,
-        ).pack(side="left")
+        )
+        self.chk_smart_filter.pack(side="left")
+        attach_tooltip(
+            self.chk_smart_filter,
+            "Умный фильтр глоссария\nДобавляет в промпт только те термины, которые реально встречаются в этой главе (экономит токены и уменьшает ошибки ИИ). Если выключить — отправится весь глоссарий целиком.",
+        )
         self.chk_fuzzy = ttk.Checkbutton(f_opts, text="Fuzzy", variable=self.var_fuzzy)
         self.chk_fuzzy.pack(side="left", padx=(6, 0))
+        attach_tooltip(
+            self.chk_fuzzy,
+            "Нечёткий поиск (Fuzzy)\nНаходит термины из глоссария даже при опечатках автора в оригинале (1–3 буквы разницы или перестановки символов).",
+        )
         self.chk_partial = ttk.Checkbutton(f_opts, text="Части", variable=self.var_partial)
         self.chk_partial.pack(side="left", padx=(4, 10))
+        attach_tooltip(
+            self.chk_partial,
+            "Поиск по частям\nПодхватывает составные имена и названия, если в главе встретилась только часть термина (например, только имя без фамилии или титула).",
+        )
 
         ttk.Label(f_opts, text="Контекст:").pack(side="left")
         self.cb_context = ttk.Combobox(
@@ -394,13 +424,28 @@ class TranslatorApp:
         self.lbl_last_chapter = ttk.Label(f_chap, text="Сущ: —", style="Muted.TLabel")
         self.lbl_last_chapter.pack(side="left", padx=(0, 10))
 
-        ttk.Checkbutton(f_chap, text="Ревью глоссария", variable=self.var_confirm_glos).pack(
-            side="left", padx=(0, 6)
+        self.chk_confirm_glos = ttk.Checkbutton(
+            f_chap, text="Ревью глоссария", variable=self.var_confirm_glos
         )
-        ttk.Checkbutton(f_chap, text="QA-проверка", variable=self.var_qa_check).pack(
-            side="left", padx=(0, 6)
+        self.chk_confirm_glos.pack(side="left", padx=(0, 6))
+        attach_tooltip(
+            self.chk_confirm_glos,
+            "Ревью глоссария\nПосле перевода главы покажет окно сравнения новых и изменённых терминов от ИИ. Вы сможете вручную отметить галочками, что добавить в глоссарий, а что пропустить.",
         )
-        ttk.Checkbutton(f_chap, text="Очищать поля", variable=self.var_auto_clear).pack(side="left")
+
+        self.chk_qa_check = ttk.Checkbutton(f_chap, text="QA-проверка", variable=self.var_qa_check)
+        self.chk_qa_check.pack(side="left", padx=(0, 6))
+        attach_tooltip(
+            self.chk_qa_check,
+            "QA-проверка качества\nПеред сохранением главы проверит перевод на типичные ошибки ИИ: непереведённые иероглифы/хангыль, утечку пометок [М]/[Ж] и (Пол: ...), незакрытую разметку ** и пропущенные термины глоссария.",
+        )
+
+        self.chk_auto_clear = ttk.Checkbutton(f_chap, text="Очищать поля", variable=self.var_auto_clear)
+        self.chk_auto_clear.pack(side="left")
+        attach_tooltip(
+            self.chk_auto_clear,
+            "Очищать поля после сохранения\nЕсли включено, после успешного сохранения главы поля «Исходный текст (RAW)» и «Ответ ИИ» очистятся автоматически, чтобы сразу вставить следующую главу.",
+        )
 
         self.btn_monitor = ttk.Button(
             f_chap,
@@ -788,6 +833,101 @@ class TranslatorApp:
             messagebox.showinfo("Успех", msg)
         except Exception as exc:
             messagebox.showerror("Ошибка", str(exc))
+
+    def delete_current_project(self) -> None:
+        name = self.combo_projects.get().strip()
+        if not name or not self.dir_project or not os.path.isdir(self.dir_project):
+            messagebox.showinfo("Инфо", "Нет выбранного проекта для удаления.")
+            return
+
+        if self._api_busy:
+            messagebox.showwarning(
+                "Операция выполняется",
+                "Сначала дождитесь завершения или отмените текущий запрос к API.",
+            )
+            return
+
+        target_dir = os.path.abspath(self.dir_project)
+        projects_root_abs = os.path.abspath(PROJECTS_ROOT)
+        if not target_dir.startswith(projects_root_abs + os.sep):
+            messagebox.showerror("Ошибка безопасности", f"Некорректный путь проекта:\n{target_dir}")
+            return
+
+        chaps_count = len(list_chapter_numbers(target_dir))
+        glos = load_glossary(target_dir)
+        terms_count = sum(len(v) for v in glos.values() if isinstance(v, dict))
+
+        if not messagebox.askyesno(
+            "Удаление проекта",
+            f"Вы действительно хотите БЕЗВОЗВРАТНО удалить проект «{name}»?\n\n"
+            f"Переведённых глав: {chaps_count}\n"
+            f"Терминов в глоссарии: {terms_count}\n\n"
+            "Будут удалены все главы, глоссарий, бэкапы и настройки этого проекта!",
+            icon="warning",
+            default="no",
+        ):
+            return
+
+        if chaps_count > 0 or terms_count > 0:
+            if not messagebox.askyesno(
+                "Финальное подтверждение",
+                f"В проекте «{name}» есть данные (глав: {chaps_count}, терминов: {terms_count}).\n"
+                "Восстановить их после удаления будет невозможно.\n\nУдалить окончательно?",
+                icon="warning",
+                default="no",
+            ):
+                return
+
+        self._stop_monitoring()
+        if self._draft_after_id is not None:
+            try:
+                self.root.after_cancel(self._draft_after_id)
+            except tk.TclError:
+                pass
+            self._draft_after_id = None
+
+        for win in list(self._child_windows):
+            try:
+                if win.winfo_exists():
+                    win.destroy()
+            except tk.TclError:
+                pass
+        self._child_windows.clear()
+
+        self.dir_project = None
+        self._last_prompt_glossary = None
+        self._pending_second_half = None
+        self.btn_second_half.pack_forget()
+        self.queue.clear()
+        self._active_queue_item = None
+        self._update_queue_button()
+
+        try:
+            shutil.rmtree(target_dir)
+        except Exception as exc:
+            self.dir_project = target_dir
+            messagebox.showerror(
+                "Ошибка удаления проекта",
+                "Не удалось удалить папку проекта (возможно, какой-то файл открыт в Word или другой программе):\n"
+                f"{exc}",
+            )
+            return
+
+        if settings.get("last_project") == name:
+            settings.set("last_project", "")
+
+        self._loading_draft = True
+        try:
+            self.txt_raw.delete("1.0", tk.END)
+            self.txt_response.delete("1.0", tk.END)
+            self.ent_chapter.delete(0, tk.END)
+            self._update_raw_stats()
+        finally:
+            self._loading_draft = False
+
+        self.scan_projects()
+        self.set_status(f"Проект «{name}» удалён.")
+        messagebox.showinfo("Готово", f"Проект «{name}» успешно удалён.")
 
     # --- SUB-WINDOWS ---
 
